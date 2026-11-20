@@ -392,3 +392,35 @@ def test_object_keys_unique_across_deployments():
     a = _key("2577528631249483206", "aaa111", "transcription.json")
     b = _key("2577528631249483206", "bbb222", "transcription.json")
     assert a != b and a.startswith("videos/2577528631249483206/")
+
+
+def test_task_transcripts_zip(client, monkeypatch):
+    import json as _json
+    import zipfile
+    from backend import db as dbm
+    from backend.db import Video
+    from backend.storage import get_storage
+    login(client)
+    fake_ctp(monkeypatch)
+    r = client.post("/api/tasks", json={"material_ids": ["222222", "333333"], "prompt_text": "规则" * 20,
+                                         "cookie_text": "ZYBIPSCAS=x", "name": "第1批"})
+    tid, vids = r.json()["id"], [v["id"] for v in r.json()["videos"]]
+    assert client.get(f"/api/tasks/{tid}/transcripts").status_code == 409
+    tr = {"segments": [{"id": "s1", "start": 1.5, "end": 3, "text": "同学们好"},
+                       {"id": "s2", "start": 65, "end": 70.25, "text": "3加4等于多少？"}], "words": []}
+    get_storage().put_bytes("videos/x/tr.json", _json.dumps(tr).encode())
+    with dbm.SessionLocal() as s:
+        for vid in vids:
+            v = s.get(Video, vid)
+            v.status = "done"
+            v.artifacts_json = _json.dumps({"transcription": "videos/x/tr.json"})
+        s.commit()
+    r = client.get(f"/api/tasks/{tid}/transcripts")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    task_name = client.get(f"/api/tasks/{tid}").json()["name"]
+    from urllib.parse import quote
+    assert quote(task_name + ".zip") in r.headers["content-disposition"]
+    zf = zipfile.ZipFile(io.BytesIO(r.content))
+    assert sorted(zf.namelist()) == ["222222_视频222222.txt", "333333_视频333333.txt"]
+    assert zf.read("222222_视频222222.txt").decode() == (
+        "[00:00:01.500 - 00:00:03.000] 同学们好\n[00:01:05.000 - 00:01:10.250] 3加4等于多少？\n")

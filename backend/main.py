@@ -23,7 +23,7 @@ from .ctp import client as ctp
 # 钉钉扫码登录暂停使用（依赖 Playwright 无头浏览器，部署环境不稳定）；恢复时取消以下注释
 # from .ctp.login import login_manager
 from .db import AppSession, DefaultPrompt, Generation, Mark, Task, Video, get_db, utcnow
-from .export import ExportError, build_rows, to_csv, to_xlsx, validate_rows
+from .export import ExportError, build_rows, safe_filename, to_csv, to_xlsx, transcripts_zip, validate_rows
 from .pipeline.extract import draft_mark, fmt_ts
 from .pipeline.media import PipelineError
 from .pipeline.worker import has_manual_edits, load_transcript, worker
@@ -672,6 +672,23 @@ def export(format: str = "xlsx", task_id: int | None = None, video_id: int | Non
     mime = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if format == "xlsx"
             else "text/csv; charset=utf-8")
     return Response(data, media_type=mime,
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(fname)}"})
+
+
+@app.get("/api/tasks/{task_id}/transcripts", dependencies=Auth)
+def export_transcripts(task_id: int, db: Session = Depends(get_db)):
+    t = get_task(db, task_id)
+    if any(v.status in {"queued", "running"} for v in t.videos):
+        raise HTTPException(409, "任务仍在处理中，请完成后再下载逐字稿")
+    items = []
+    for v in sorted(t.videos, key=lambda v: v.id):
+        tr = load_transcript(v)
+        if tr:
+            items.append((v.material_id, v.name, tr["segments"]))
+    if not items:
+        raise HTTPException(400, "该任务还没有可下载的逐字稿")
+    fname = safe_filename(t.name) + ".zip"
+    return Response(transcripts_zip(items), media_type="application/zip",
                     headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(fname)}"})
 
 

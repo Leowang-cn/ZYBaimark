@@ -14,6 +14,9 @@ async function load() {
     error.value = e.message;
   }
 }
+function downloadTranscripts(t) {
+  window.location.href = `/api/tasks/${t.id}/transcripts`;
+}
 onMounted(() => {
   load();
   timer = setInterval(load, 5000);
@@ -32,7 +35,7 @@ onUnmounted(() => clearInterval(timer));
     <div class="panel">
       <table class="list">
         <thead>
-          <tr><th>任务</th><th>创建时间</th><th>视频数</th><th>状态</th></tr>
+          <tr><th>任务</th><th>创建时间</th><th>视频数</th><th>状态</th><th>操作</th></tr>
         </thead>
         <tbody>
           <tr v-for="t in tasks" :key="t.id">
@@ -44,8 +47,12 @@ onUnmounted(() => clearInterval(timer));
               <span v-if="t.running" class="tag running">处理中 {{ t.running }}</span>
               <span v-if="t.failed" class="tag failed">失败 {{ t.failed }}</span>
             </td>
+            <td>
+              <button v-if="t.done && !t.running" class="sm" title="下载本批次所有视频的逐字稿（zip）"
+                      @click="downloadTranscripts(t)">下载逐字稿</button>
+            </td>
           </tr>
-          <tr v-if="!tasks.length"><td colspan="4" class="muted">还没有任务</td></tr>
+          <tr v-if="!tasks.length"><td colspan="5" class="muted">还没有任务</td></tr>
         </tbody>
       </table>
     </div>

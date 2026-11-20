@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+import zipfile
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font
@@ -77,3 +78,29 @@ def to_csv(rows: list[list[str]]) -> bytes:
     if back[0] != HEADER or len(back) != len(rows) + 1:
         raise ExportError("CSV 回读校验失败")
     return data
+
+
+VIDEO_EXT = re.compile(r"\.(mp4|mov|m4v|flv|avi|mkv|webm)$", re.I)
+
+
+def safe_filename(text: str, limit: int = 120) -> str:
+    return re.sub(r"[\\/:*?\"<>|\s]+", "_", text).strip("._")[:limit] or "未命名"
+
+
+def transcript_text(segments: list[dict]) -> str:
+    return "".join(f"[{fmt_ts(s['start'])} - {fmt_ts(s['end'])}] {s['text'].strip()}\n" for s in segments)
+
+
+def transcripts_zip(items: list[tuple[str, str, list[dict]]]) -> bytes:
+    """items: (视频ID, 视频名称, 逐字稿分段)；每个视频一个 txt，文件名为 视频ID_视频名称.txt。"""
+    buf = io.BytesIO()
+    used: set[str] = set()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for material_id, name, segments in items:
+            base = safe_filename(f"{material_id}_{VIDEO_EXT.sub('', name or '').strip()}".rstrip("_"))
+            fname, n = f"{base}.txt", 2
+            while fname in used:
+                fname, n = f"{base}({n}).txt", n + 1
+            used.add(fname)
+            zf.writestr(fname, transcript_text(segments).encode("utf-8"))
+    return buf.getvalue()
