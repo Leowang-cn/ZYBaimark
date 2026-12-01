@@ -18,6 +18,17 @@ class PipelineError(Exception):
     pass
 
 
+def http_error_detail(r) -> str:
+    """提取网关返回的错误原因（仅 code/message，截断），便于在任务页直接看到失败原因。"""
+    try:
+        err = r.json().get("error") or {}
+        msg = err.get("message") or err.get("code") if isinstance(err, dict) else str(err)
+    except ValueError:
+        msg = ""
+    msg = re.sub(r"\s+", " ", str(msg or "")).strip()[:120]
+    return f"HTTP {r.status_code}" + (f"（{msg}）" if msg else "")
+
+
 def _run(cmd: list[str], timeout: int = 900) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -93,7 +104,7 @@ def transcribe(wav: Path, duration: float, work: Path) -> dict:
         finally:
             mp3.unlink(missing_ok=True)
         if r.status_code != 200:
-            raise PipelineError(f"ASR 返回 HTTP {r.status_code}")
+            raise PipelineError(f"ASR 返回 {http_error_detail(r)}")
         j = r.json()
         if not j.get("segments"):
             raise PipelineError("ASR 未返回分段时间戳")

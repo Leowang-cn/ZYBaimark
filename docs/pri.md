@@ -24,8 +24,8 @@ COS_SESSION_TOKEN=
 
 # 大模型与 ASR（OpenAI 兼容接口）
 
-AI_BASE_URL=https://llm.baifentan.com/openproxy/rp/v1
-AI_MODEL=gpt-5.2
+AI_BASE_URL=https://openproxy-cn.yukework.com/openproxy/rp/v1
+AI_MODEL=deepseek-v4-flash
 AI_API_KEY=
 ASR_BASE_URL=https://llm.baifentan.com/openproxy/rp/v1
 ASR_MODEL=whisper-1

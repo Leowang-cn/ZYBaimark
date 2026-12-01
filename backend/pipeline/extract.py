@@ -9,7 +9,7 @@ import requests
 
 from ..config import get_settings
 from .. import rules as rules_mod
-from .media import PAUSE_MIN_S, PipelineError
+from .media import PAUSE_MIN_S, PipelineError, http_error_detail
 
 INSTRUCTION_WORDS = ["选一选", "算一算", "填一填", "判断", "回答", "圈一圈", "连一连", "找一找", "想一想",
                      "写一写", "计算一下", "选择一下", "告诉我", "数一数", "比一比", "说一说"]
@@ -81,7 +81,7 @@ def chat_json(system: str, user: str, timeout: int = 300) -> dict:
     except requests.RequestException as e:
         raise PipelineError(f"大模型请求失败：{type(e).__name__}") from e
     if r.status_code != 200:
-        raise PipelineError(f"大模型返回 HTTP {r.status_code}")
+        raise PipelineError(f"大模型返回 {http_error_detail(r)}")
     content = r.json()["choices"][0]["message"]["content"] or ""
     m = re.search(r"\{.*\}", content, re.S)
     try:

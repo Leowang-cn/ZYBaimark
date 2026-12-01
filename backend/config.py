@@ -93,7 +93,6 @@ class Settings:
 
 def load_settings() -> Settings:
     data_dir = Path(os.getenv("DATA_DIR") or ROOT / "data")
-    ai_base = (os.getenv("AI_BASE_URL") or "https://llm.baifentan.com/openproxy/rp/v1").rstrip("/")
     s = Settings(
         app_env=_clean(os.getenv("APP_ENV")) or "development",
         secret_key=os.getenv("SECRET_KEY", ""),
@@ -108,10 +107,10 @@ def load_settings() -> Settings:
         cos_secret_id=os.getenv("COS_SECRET_ID", ""),
         cos_secret_key=os.getenv("COS_SECRET_KEY", ""),
         cos_session_token=os.getenv("COS_SESSION_TOKEN", ""),
-        ai_base_url=ai_base,
-        ai_model=os.getenv("AI_MODEL") or "gpt-5.2",
+        ai_base_url=(os.getenv("AI_BASE_URL") or "https://openproxy-cn.yukework.com/openproxy/rp/v1").rstrip("/"),
+        ai_model=os.getenv("AI_MODEL") or "deepseek-v4-flash",
         ai_api_key=os.getenv("AI_API_KEY", ""),
-        asr_base_url=(os.getenv("ASR_BASE_URL") or ai_base).rstrip("/"),
+        asr_base_url=(os.getenv("ASR_BASE_URL") or "https://llm.baifentan.com/openproxy/rp/v1").rstrip("/"),
         asr_model=os.getenv("ASR_MODEL") or "whisper-1",
         asr_api_key=os.getenv("ASR_API_KEY") or os.getenv("AI_API_KEY", ""),
         ffmpeg=os.getenv("FFMPEG_BIN") or "ffmpeg",
